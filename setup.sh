@@ -1,6 +1,7 @@
 #!/bin/bash
 
 # This script is meant to be run on a fresh install of Ubuntu 20.04
+set -e
 
 if [ -x "$(command -v zsh)" ]; then
     
@@ -19,15 +20,15 @@ if [ -x "$(command -v zsh)" ]; then
         
     fi
     
-    sed -i 's/=(git)/=(git asdf)/g' .zshrc
+    sed -i 's/=(git)/=(git asdf)/g' ~/.zshrc
 else
     sudo apt update
     sudo apt upgrade -y
     sudo apt autoremove -y
     sudo apt-get install -y zsh
     
-    chsh -s "$(which zsh)" -y
-    sh -c "$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" -y
+    chsh -s "$(which zsh)"
+    sh -c "$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
     
 fi
 
@@ -88,36 +89,38 @@ echo "Installed $languages successfully"
 
 read -r -p "Do you want to install LunarVim? [y/n]: " LunarVim
 if [ "$LunarVim" == "y" ]; then
+    curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim-linux64.deb
     sudo apt install -y ./nvim-linux64.deb
-    bash <(sudo curl -s https://raw.githubusercontent.com/lunarvim/lunarvim/master/utils/installer/install.sh)
-    
+    rm -f nvim-linux64.deb
+    bash <(curl -s https://raw.githubusercontent.com/lunarvim/lunarvim/master/utils/installer/install.sh)
+
     echo "Installed LunarVim successfully"
     echo -e "\n export PATH=~/.local/bin:$PATH" >>~/.zshrc
-    
+
 fi
 
 read -r -p "Do you want to fetch the repositories? [y/n]: " fetchRepos
 if [ "$fetchRepos" == "y" ]; then
     read -r -p "Do you use Gitlab or Github?: " choice
     echo "You chose $choice"
-    echo "Please enter your Personal Acces Token:"
-    read -r token
-    
+    read -r -s -p "Please enter your Personal Access Token: " token
+    echo
+
     echo "Now enter your company name:"
     read -r org
-    mkdir ~/"$org"
-    
+    mkdir -p ~/"$org"
+
     cd ~/"$org" || exit
-    
+
     if [ "$choice" == "gitlab" ]; then
-        curl -i -H "PRIVATE-TOKEN: glpat-gLF3xjbTBo3LQEAx31uz" https://gitlab.com/api/v4/groups/"${org}" | grep -o 'git@[^"]*' | xargs -I {} git clone {}
-        
+        curl -i -H "PRIVATE-TOKEN: $token" https://gitlab.com/api/v4/groups/"${org}" | grep -o 'git@[^"]*' | xargs -I {} git clone {}
+
         elif [ "$choice" == "github" ]; then
         curl -i -H "Authorization: token $token" https://api.github.com/orgs/"${org}"/repos | grep -o 'git@[^"]*' | xargs -I {} git clone {}
     else
         echo "For now, only gitlab and github are supported"
     fi
-    
+
 fi
 
 read -r -p "Do you want to install Redis? [y/n]: " installRedis
@@ -127,13 +130,10 @@ fi
 
 read -r -p "Do you want to install postgresql? [y/n]: " installPostgres
 if [ "$installPostgres" == "y" ]; then
-    sudo apt install -y postgresql postgresql-contrib -y
-    echo "Now you will run the following code"
-    echo "psql -U postgres -c "ALTER USER postgres WITH PASSWORD 'postgres'
-    sudo -i -u postgres
-    createuser -s postgres
-    psql -U postgres -c "ALTER USER postgres WITH PASSWORD 'postgres';"
-    elif [ "$installPostgres" == "n" ]; then
+    sudo apt install -y postgresql postgresql-contrib
+    sudo -u postgres createuser -s "$USER"
+    sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+else
     echo "You will need to install postgresql manually"
 fi
 
